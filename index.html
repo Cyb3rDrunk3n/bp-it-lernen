@@ -143,8 +143,19 @@ svg.k .k-facc{fill:var(--accent);stroke:var(--accent)}svg.k .k-fgood{fill:var(--
 svg.k .k-pill,svg.k .k-hole{fill:var(--surface)}
 svg.k .ln{stroke:var(--muted)}svg.k .ln-a{stroke:var(--accent)}svg.k .ln-b{stroke:var(--bad)}svg.k .ln-g{stroke:var(--good)}svg.k .ln-i{stroke:var(--ink)}svg.k .ln-w{stroke:var(--warn)}svg.k .ln-l{stroke:var(--line)}
 svg.k .fm{fill:var(--muted)}svg.k .fa{fill:var(--accent)}svg.k .fb{fill:var(--bad)}svg.k .fg{fill:var(--good)}svg.k .fi{fill:var(--ink)}svg.k .fw{fill:var(--warn)}
-.fig{margin:12px 0;overflow-x:auto;-webkit-overflow-scrolling:touch}.fig[data-zoom]{cursor:zoom-in}.fig.zoom svg{width:220%!important;max-width:none!important}.fig.zoom{cursor:zoom-out}
+.fig{margin:12px 0;overflow-x:auto;-webkit-overflow-scrolling:touch;cursor:zoom-in}.fig.zoom svg{width:220%!important;max-width:none!important}.fig.zoom{cursor:zoom-out}
+@media (min-width:700px){.fig.zoom svg{width:100%!important}}
 .fig figcaption{color:var(--muted)}
+ul.pkt.chk{list-style:none;padding-left:0}
+ul.pkt.chk>li>label{display:flex;gap:10px;align-items:flex-start;padding:7px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+ul.pkt.chk>li>label>input{flex:none;width:1.15rem;height:1.15rem;margin:.2rem 0 0;accent-color:var(--good)}
+ul.pkt.chk>li>label>span{min-width:0}
+ul.pkt.chk>li.on>label{border-color:var(--good);background:var(--good-soft)}
+ul.pkt.chk>li.ohne{padding:4px 11px;color:var(--muted);font-size:.92em}
+details.lp{border-bottom:1px solid var(--line)}details.lp:last-child{border-bottom:0}
+details.lp>summary{cursor:pointer;padding:12px 0;list-style-position:outside;margin-left:1.1em}
+details.lp>summary .bar{margin-top:6px}
+details.lp .item{padding:10px 0 10px 1.1em}
 
 .answer b{color:var(--accent)}
 .kern{border-left:4px solid var(--accent);background:var(--accent-soft);padding:8px 12px;border-radius:6px;margin:0 0 8px;font-weight:500}
@@ -219,7 +230,9 @@ const KARTEN = D.karten || [];
 const BYID = {}; KARTEN.forEach((k,i)=>{k._i=i; BYID[k.id]=k;});
 const TEILE = D.teile || {};
 const WOCHEN = D.wochen || {};
-const WOCHEN_SORT = Object.keys(WOCHEN).sort();
+function wkey(w){ return w.endsWith("VORB") ? w.slice(0,4)+"-KW00" : w; }
+const WOCHEN_SORT = Object.keys(WOCHEN).sort((a,b) => wkey(a) < wkey(b) ? -1 : wkey(a) > wkey(b) ? 1 : 0);
+const KW_MIT = new Set(KARTEN.map(k => k.kw));
 const LS_KEY = "bpit-lernstand-v1", LS_DEV = "bpit-geraet";
 const UPDATE_URL = /^https:\/\/drive\.google\.com\//.test(D.update_url||"") ? D.update_url : "";
 { const st = document.getElementById("stand"); if (st && D.stand){ const [y,m,d] = D.stand.split("-"); st.textContent = " · Kartenstand "+d+"."+m+"."+y; } }
@@ -237,7 +250,7 @@ const rand = (a,b) => a + Math.floor(Math.random()*(b-a+1));
 const pick = a => a[Math.floor(Math.random()*a.length)];
 const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
 const norm = s => String(s).trim().toLowerCase().replace(/\s+/g," ").replace(/[„“"']/g,"");
-const num = s => { const t = String(s).trim().replace(/\s/g,"").replace(/€/g,""); if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) return parseFloat(t.replace(/\./g,"").replace(",",".")); return parseFloat(t.replace(",",".")); };
+const num = s => { const t = String(s).trim().replace(/\s/g,"").replace(/€/g,"").replace(/[a-zäöüß\/%]+\.?$/i,""); if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) return parseFloat(t.replace(/\./g,"").replace(",",".")); return parseFloat(t.replace(",",".")); };
 const fmtNum = (n,dec=2) => n.toLocaleString("de-DE",{maximumFractionDigits:dec});
 const lsGet = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
 const lsSet = (k,v) => { try { localStorage.setItem(k,v); return true; } catch(e){ return false; } };
@@ -249,7 +262,9 @@ let S = { cards:{}, log:{}, settings:{min:30,t:0}, klausuren:{} };
 function mergeInto(target, src){
   if (!src) return false; let changed = false;
   for (const id in (src.cards||{})){ const a = target.cards[id], b = src.cards[id]; if (b && (!a || (b.l||0) > (a.l||0))){ target.cards[id] = b; changed = true; } }
-  for (const day in (src.log||{})){ target.log[day] = target.log[day] || {}; for (const dev in src.log[day]){ const a = target.log[day][dev], b = src.log[day][dev]; if (!a || (b.n||0) > (a.n||0) || (b.s||0) > (a.s||0)){ target.log[day][dev] = {n:Math.max(b.n||0,a?a.n||0:0), s:Math.max(b.s||0,a?a.s||0:0)}; changed = true; } } }
+  for (const day in (src.log||{})){ target.log[day] = target.log[day] || {}; for (const dev in src.log[day]){ const a = target.log[day][dev], b = src.log[day][dev]; if (!b) continue;
+    const mx = f => Math.max(b[f]||0, a ? a[f]||0 : 0);
+    if (!a || ["n","s","v","k"].some(f => (b[f]||0) > (a[f]||0))){ const e = {n:mx("n"), s:mx("s")}; if (mx("v")){ e.v = mx("v"); e.k = Math.min(mx("k"), e.v); } target.log[day][dev] = e; changed = true; } } }
   target.klausuren = target.klausuren || {};
   for (const id in (src.klausuren||{})){ const a = target.klausuren[id], b = src.klausuren[id]; if (b && (!a || (b.t||0) > (a.t||0))){ target.klausuren[id] = b; changed = true; } }
   if (src.settings && (src.settings.t||0) > (target.settings.t||0)){ target.settings = Object.assign({}, src.settings); changed = true; }
@@ -262,8 +277,12 @@ let DB = null, UID = null, dirty = new Set(), flushTimer = null, flushing = fals
 function kwOf(id){ const k = BYID[id]; return k ? k.kw : "sonst"; }
 function docName(kw){ return "kw_"+kw.replace(/[^A-Za-z0-9_\-.]/g,"_"); }
 function markDirty(id){ if (id) dirty.add(docName(kwOf(id))); dirty.add("meta"); persist(); }
+let lsVoll = false;
 function persist(){
-  lsSet(LS_KEY, JSON.stringify(S));
+  const txt = JSON.stringify(S);
+  let ok = lsSet(LS_KEY, txt);
+  if (!ok){ try { localStorage.removeItem("bpit-karten"); } catch(e){} ok = lsSet(LS_KEY, txt); }   // die alte Kartenkopie weicht dem Lernstand
+  if (lsVoll === ok){ lsVoll = !ok; setSync(ok ? "local" : "voll"); }
   if (!DB) return;
   setSync("saving");
   clearTimeout(flushTimer); flushTimer = setTimeout(flush, 1500);
@@ -289,32 +308,115 @@ function setSync(s, code){
   if (s === "ok"){ el.textContent = "Synchronisiert"; el.className = "pill ok";  }
   else if (s === "saving"){ el.textContent = "Speichere …"; el.className = "pill"; }
   else if (s === "err"){ el.textContent = "Nicht synchronisiert"; el.className = "pill warn"; el.title = "Speichern fehlgeschlagen ("+(code||"unbekannt")+"). Der Stand bleibt in diesem Browser und wird beim nächsten Speichern erneut gesendet."; }
+  else if (s === "voll"){ el.textContent = "Nicht gespeichert"; el.className = "pill warn"; el.title = "Der Browser nimmt den Lernstand gerade nicht an (Speicher voll oder privater Modus). Unter Daten den Lernstand exportieren."; }
   else { el.textContent = "Nur dieses Gerät"; el.className = "pill"; el.title = "Offline-Version: Lernstand liegt nur in diesem Browser. Über Daten exportieren und importieren abgleichen."; }
 }
 setSync("local");
 
 /* ---------- Wiederholungsplan (3 Knöpfe, Anki-Prinzip) ---------- */
+/* Last verteilen: im Fenster von rund 10 % den Tag mit den wenigsten fälligen Karten nehmen. Ohne Zufall, damit Vorschau und Ergebnis übereinstimmen. */
+function spread(i, t, lo){
+  if (i < 4) return i;
+  const cnt = {}; for (const id in S.cards){ const d = S.cards[id].d; cnt[d] = (cnt[d]||0) + 1; }
+  const w = Math.max(1, Math.round(i*0.1)); let best = i, bn = cnt[addDays(t, i)] || 0;
+  for (let c = Math.max(lo, i-w); c <= Math.min(i+w, 365); c++){ const n = cnt[addDays(t, c)] || 0; if (n < bn){ bn = n; best = c; } }
+  return best;
+}
 function schedule(st, g){
   st = st ? Object.assign({}, st) : { r:0, i:0, e:2.5, n:0 };
   const t = today(); if (!st.f) st.f = t;
-  if (g === 0){ if (st.r > 0) st.n = (st.n||0)+1; st.r = 0; st.i = 0; st.e = Math.max(1.3, st.e-0.2); st.d = t; }
-  else if (g === 1){ st.i = st.r===0 ? 1 : st.r===1 ? 3 : Math.max(st.i+1, Math.round(st.i*st.e)); st.r++; }
-  else { st.i = st.r===0 ? 3 : st.r===1 ? 6 : Math.max(st.i+2, Math.round(st.i*st.e*1.3)); st.e = Math.min(3, st.e+0.15); st.r++; }
-  st.i = Math.min(st.i, 365); if (g > 0) st.d = addDays(t, st.i);
+  if (g === 0){
+    if (st.r > 0 && st.lw !== t){ st.n = (st.n||0)+1; st.e = Math.max(1.3, st.e-0.2); }   // nur echtes Vergessen zählt, höchstens einmal am Tag
+    st.r = 0; st.i = 0; st.d = t;
+  } else {
+    const f = g === 1 ? 1 : 1.3, plus = g === 1 ? 1 : 2;
+    // Abfrage vor dem geplanten Tag (Schlussrunde vor einer Prüfung): Der Abstand wächst nur aus der Zeit, die wirklich vergangen ist
+    const el = st.r >= 2 && st.d > t ? Math.max(1, st.i - daysBetween(t, st.d)) : st.i;
+    let i, lo = 0;
+    if (st.r === 0) i = g === 1 ? 1 : 3;
+    else if (st.r === 1) i = g === 1 ? 3 : 6;
+    else if (el < st.i){ i = Math.max(st.i, Math.round(el*st.e*f)); lo = st.i; }
+    else { i = Math.max(st.i+plus, Math.round(st.i*st.e*f)); lo = st.i+plus; }
+    if (g === 2) st.e = Math.min(3, st.e+0.15);
+    st.r++; i = Math.min(i, 365);
+    st.i = spread(i, t, Math.min(lo, i)); st.d = addDays(t, st.i);
+  }
   st.l = Date.now(); return st;
 }
+/* ---------- Prüfungstermine in der Planung ---------- */
+const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h*31 + s.charCodeAt(i)) >>> 0; return h; };
+/* Prüfungsstoff: die Wochen aus umfang; fehlt umfang, alle Wochen des Teils, die vor dem Prüfungstag beginnen */
+function inUmfang(p, k){ return p.teil != null && String(p.teil) === String(k.teil) && (Array.isArray(p.umfang) ? p.umfang.includes(k.kw) : !((WOCHEN[k.kw]||{}).von >= p.datum)); }
+function kommende(){ const t = today(); return (D.pruefungen||[]).filter(p => p.datum >= t).sort((a,b) => a.datum < b.datum ? -1 : 1); }
+function nextExam(){ return kommende()[0]; }
+let PRF = { t:"", m:{} };
+function pruefFuer(k, t){
+  if (PRF.t !== t) PRF = { t, m:{} };
+  const key = k.teil + "|" + k.kw;
+  return PRF.m[key] || (PRF.m[key] = (D.pruefungen||[]).filter(p => p.datum > t && inUmfang(p, k)).sort((a,b) => a.datum < b.datum ? -1 : 1));
+}
+/* Termin einer Karte: der geplante Tag. Läge er erst am Prüfungstag oder danach, bekommt die Karte einen Platz in den letzten Tagen vor der Prüfung (Schlussrunde). */
+function wann(k, st, t){
+  const exs = pruefFuer(k, t); if (!exs.length || !st.d) return st.d;
+  const lr = dstr(new Date(Math.max(st.l||0, st.u||0) || (st.f||st.d)+"T12:00:00"));
+  for (const ex of exs){
+    if (st.d < ex.datum) return st.d;
+    const F = Math.max(2, +ex.fenster || 14);
+    if (lr >= addDays(ex.datum, -2*F)) continue;                        // in den letzten 2·F Tagen abgefragt: der eigene Abstand trägt bis zur Prüfung
+    const p = addDays(ex.datum, -1 - hash(k.id) % F), fr = addDays(lr, Math.min(st.i||0, Math.floor(F/2)));
+    return p > fr ? p : fr;
+  }
+  return st.d;
+}
+function faellig(k, t){ const st = S.cards[k.id]; return !!st && wann(k, st, t) <= t; }
 function minutes(){ return Math.min(90, Math.max(10, S.settings.min||30)); }
 function newToday(){ const t = today(); let n = 0; for (const id in S.cards) if (S.cards[id].f === t) n++; return n; }
-function dueIds(){ const t = today(); return KARTEN.filter(k => S.cards[k.id] && S.cards[k.id].d <= t).map(k => k.id); }
-function newIds(){ return KARTEN.filter(k => !S.cards[k.id] && k.kw !== "ZUSATZ").sort((a,b) => (a.kw<b.kw?-1:a.kw>b.kw?1:a._i-b._i)).map(k => k.id); }
+function dueIds(){ const t = today(); return KARTEN.filter(k => faellig(k, t)).map(k => k.id); }
+/* Wiederholungen gemischt, damit sich die Themen abwechseln. Gestern Gelerntes und Vergessenes kommt zuerst. */
+function orderDue(ids){ const frisch = id => ((S.cards[id]||{}).i || 0) <= 1 ? 0 : 1; return shuffle(ids).sort((a,b) => frisch(a) - frisch(b)); }
+/* Neue Karten gleichmäßig zwischen die übrigen Wiederholungen legen, ihre eigene Reihenfolge bleibt erhalten */
+function mischeNeu(alt, neu){
+  if (!neu.length || !alt.length) return alt.concat(neu);
+  const out = [], ges = alt.length + neu.length, step = ges / neu.length; let a = 0, n = 0;
+  for (let p = 0; p < ges; p++){ if (n < neu.length && (a >= alt.length || p >= Math.floor(n*step + step/2))) out.push(neu[n++]); else out.push(alt[a++]); }
+  return out;
+}
+function tagesListe(p){
+  const due = orderDue(p.due), cut = due.findIndex(id => ((S.cards[id]||{}).i || 0) > 1), c = cut < 0 ? due.length : cut;
+  return due.slice(0, c).concat(mischeNeu(due.slice(c), p.neu));
+}
+/* Die laufende Lehrgangswoche: die späteste schon begonnene Woche, zu der es Karten gibt */
+function aktuelleWoche(){
+  const t = today(); let best = "";
+  for (const w of WOCHEN_SORT){ const W = WOCHEN[w]; if (w !== "ZUSATZ" && W && W.von && W.von <= t && KW_MIT.has(w)) best = w; }
+  return best;
+}
+function neuOrd(a, b){ const x = wkey(a.kw), y = wkey(b.kw); return x < y ? -1 : x > y ? 1 : ((b.kern?1:0) - (a.kern?1:0)) || a._i - b._i; }
+/* Neue Karten: zwei aus der laufenden Woche, dann eine aus dem Rückstand älterer Wochen. Kernkarten einer Woche zuerst. */
+function newIds(){
+  const neu = KARTEN.filter(k => !S.cards[k.id] && k.kw !== "ZUSATZ").sort(neuOrd), akt = aktuelleWoche();
+  if (!akt) return neu.map(k => k.id);
+  const A = neu.filter(k => k.kw === akt), B = neu.filter(k => wkey(k.kw) < wkey(akt)), C = neu.filter(k => wkey(k.kw) > wkey(akt));
+  const out = []; let a = 0, b = 0;
+  while (a < A.length || b < B.length){ for (let n = 0; n < 2 && a < A.length; n++) out.push(A[a++]); if (b < B.length) out.push(B[b++]); }
+  return out.concat(C).map(k => k.id);
+}
 function plan(){
   const due = dueIds(), m = minutes();
-  const quota = Math.round(m*0.5);
-  const allowed = Math.max(0, Math.min(quota - newToday(), m*2 - due.length));
+  const quota = Math.round(m*0.5), boden = Math.min(5, quota);   // auch an vollen Tagen ein paar neue Karten, damit kein Stoff ungesehen bleibt
+  const allowed = Math.max(0, Math.min(quota - newToday(), m*2 - due.length), boden - newToday());
   const neu = newIds().slice(0, allowed);
   return { due, neu, quota };
 }
-function nextExam(){ const t = today(); return (D.pruefungen||[]).filter(p => p.datum >= t).sort((a,b) => a.datum < b.datum ? -1 : 1)[0]; }
+/* Was für eine Prüfung noch offen ist und welches Tempo dafür nötig wäre */
+function tempo(ex){
+  const ks = KARTEN.filter(k => k.kw !== "ZUSATZ" && inUmfang(ex, k)), offen = ks.filter(k => !S.cards[k.id]).length;
+  const tage = daysBetween(today(), ex.datum), F = Math.max(2, +ex.fenster || 14), lern = Math.max(0, tage - F);   // in der Schlussrunde kommen kaum noch neue Karten dazu
+  const p = plan(), m = minutes(), frei = Math.max(0, Math.min(p.quota, m*2 - p.due.length), Math.min(5, p.quota));   // was der Plan heute an neuen Karten zulässt
+  return { n: ks.length, offen, lern, noetig: lern ? Math.ceil(offen/lern) : offen, plan: frei, s: stats(ks) };
+}
+/* Karten, deren letzte Abfrage am längsten zurückliegt */
+function aelteste(ks, n){ const z = k => { const s = S.cards[k.id]; return Math.max(s.l||0, s.u||0); }; return shuffle(ks.slice().sort((a,b) => z(a) - z(b)).slice(0, n)); }
 
 /* ---------- Ansicht ---------- */
 let view = "heute";
@@ -330,10 +432,23 @@ function render(){ if (view === "heute") renderHeute(); else if (view === "stoff
 function renderHeute(){
   const el = $("#v-heute");
   if (!KARTEN.length){ el.innerHTML = '<div class="panel"><h2>Noch keine Karten</h2><p class="muted">Die Datei <code>karten.js</code> fehlt oder ist leer. Sie muss neben <code>lernapp.html</code> liegen.</p></div>'; return; }
-  const p = plan(), ex = nextExam(), m = minutes();
+  const p = plan(), exs = kommende(), ex = exs[0], m = minutes();
   const total = p.due.length + p.neu.length;
   let examHtml = "";
-  if (ex){ const n = daysBetween(today(), ex.datum); examHtml = `<div class="notice ${n>28?"calm":""}"><b>${esc(ex.titel)}</b> am ${fmtDate(ex.datum)}: noch ${n} ${n===1?"Tag":"Tage"}.${n<=28 && ex.teil ? ` <button class="btn small" id="exam-practice">Teil ${ex.teil} wiederholen</button>`:""}</div>`; }
+  if (ex){
+    const n = daysBetween(today(), ex.datum), x = ex.teil != null && n <= 120 ? tempo(ex) : null, eng = !!x && x.offen > 0 && (!x.lern || x.noetig > x.plan);
+    const tempoText = !x ? "" : !x.lern
+      ? `Die Schlussrunde läuft: Der Plan wiederholt jetzt vor allem, neue Karten kommen nur noch wenige dazu. Mehr schaffst du mit mehr Lernzeit oder über „Gezielt lernen“.`
+      : x.noetig > 45
+      ? `Mit deinem Plan siehst du bis zur Schlussrunde etwa ${Math.min(x.offen, x.plan*x.lern)} davon. Mehr schaffst du mit mehr Lernzeit oder über „Gezielt lernen“.`
+      : eng
+      ? `Nötig wären ${x.noetig} neue Karten am Tag, dein Plan erlaubt derzeit ${x.plan}. Stell mehr Lernzeit ein oder hol dir über „Gezielt lernen“ zusätzliche neue Karten.`
+      : `Mit ${x.noetig} neuen ${x.noetig===1?"Karte":"Karten"} am Tag bist du vor der Schlussrunde durch, dein Plan erlaubt derzeit ${x.plan}.`;
+    const tp = !x || !x.n ? "" : `<div style="margin-top:6px;font-size:.92rem">${x.offen ? `Noch <b>${x.offen}</b> von ${x.n} Karten dafür ungesehen. ${tempoText}` : `Alle ${x.n} Karten dafür hast du schon gesehen. Jetzt zählen die Wiederholungen.`}</div>`;
+    const knopf = (n <= 28 && ex.teil != null && KARTEN.some(k => inUmfang(ex, k)) ? `<button class="btn small" id="exam-practice">Für diese Prüfung üben</button>` : "") + (eng ? `<button class="btn small" id="exam-zeit">Lernzeit anpassen</button>` : "");
+    const danach = exs.slice(1, 3).map(q => { const d = daysBetween(today(), q.datum); return `${esc(q.titel)} am ${fmtDate(q.datum)} (${d} ${d===1?"Tag":"Tage"})`; }).join(" · ");
+    examHtml = `<div class="notice ${n>28 && !eng?"calm":""}"><b>${esc(ex.titel)}</b> am ${fmtDate(ex.datum)}: noch ${n} ${n===1?"Tag":"Tage"}.${tp}${knopf ? `<div class="row" style="margin-top:8px">${knopf}</div>` : ""}${danach ? `<div class="muted" style="font-size:.85rem;margin-top:8px">Danach: ${danach}</div>` : ""}</div>`;
+  }
   else if (!(D.pruefungen||[]).length) examHtml = `<div class="notice calm">Noch keine Prüfungstermine hinterlegt. Sie kommen aus <code>00_Organisation</code>, sobald der Stoffplan vorliegt.</div>`;
   const streak = calcStreak();
   el.innerHTML = `
@@ -348,7 +463,8 @@ function renderHeute(){
       <div class="row"><button class="btn primary" id="start" ${total?"":"disabled"}>Lernen starten</button>
       ${total?"":'<button class="btn" id="extra">Trotzdem üben</button>'}
       <button class="btn" id="fehler" ${fehlerIds().length?"":"disabled"}>Fehlerkiste (${fehlerIds().length})</button></div>
-      <p class="muted" style="margin:0;font-size:.85rem">Fehlerkiste: alle Karten, die du falsch hattest. Eine Karte verlässt die Kiste, wenn du sie zweimal hintereinander richtig hast.</p>
+      <p class="muted" style="margin:0;font-size:.85rem">Fehlerkiste: alle Karten, die du falsch hattest. Eine Karte verlässt die Kiste, wenn du sie danach an zwei verschiedenen Tagen richtig hattest, egal in welcher Lernrunde.</p>
+      ${lsVoll ? `<div class="notice">Der Browser speichert den Lernstand gerade nicht (Speicher voll oder privater Modus). Sichere ihn unter Daten mit „Lernstand exportieren“.</div>` : ""}
     </div>
     ${examHtml}${kompaktPanel()}
     <div class="panel stack" id="gezielt"><h2>Gezielt lernen</h2>
@@ -362,23 +478,29 @@ function renderHeute(){
       <div><span class="label">Zeit</span><div class="row" id="gz" style="margin-top:6px">${[10,20,30,45,60,90].map(x => `<button class="btn small" data-z="${x}" aria-pressed="${x===m}">${x} min</button>`).join("")}</div></div>
       <div class="row"><button class="btn primary" id="gstart">Los</button><span class="muted" id="ginfo"></span></div>
     </div>`;
-  const s = $("#start"); if (s) s.onclick = () => startSession(p.due.concat(p.neu).map(id => ({id})), "Tagesplan");
-  const x = $("#extra"); if (x) x.onclick = () => startSession(shuffle(KARTEN.filter(k => S.cards[k.id])).slice(0, m*2).map(k => ({id:k.id, ueben:true})), "Freies Üben");
+  const s = $("#start"); if (s) s.onclick = () => startSession(tagesListe(p).map(id => ({id})), "Tagesplan");
+  const x = $("#extra"); if (x) x.onclick = () => startSession(aelteste(KARTEN.filter(k => S.cards[k.id]), m*2).map(k => ({id:k.id, ueben:true})), "Freies Üben");
   const fk = $("#fehler"); if (fk) fk.onclick = () => startSession(shuffle(fehlerIds()).map(id => ({id, ueben:true, fehler:true})), "Fehlerkiste");
   setupGezielt();
   bindKompakt(el);
-  const ep = $("#exam-practice"); if (ep) ep.onclick = () => practiseFilter(k => String(k.teil) === String(ex.teil), "Teil "+ex.teil);
+  const ez = $("#exam-zeit"); if (ez) ez.onclick = () => show("daten");
+  const ep = $("#exam-practice"); if (ep) ep.onclick = () => {
+    // Prüfungsrunde: aus dem Stoff dieser Prüfung die Karten, die am längsten nicht mehr dran waren
+    const t = today(), alt = KARTEN.filter(k => inUmfang(ex, k) && S.cards[k.id] && !faellig(k, t));
+    if (alt.length) startSession(aelteste(alt, m*2).map(k => ({ id:k.id, ueben:true })), "Prüfungsrunde");
+    else practiseFilter(k => inUmfang(ex, k), "Prüfungsrunde");
+  };
 }
-function wkey(w){ return w.endsWith("VORB") ? w.slice(0,4)+"-KW00" : w; }
 let GZ = null;
 function gezieltListe(){
   const w = $("#gw").value, t = $("#gt").value, p = $("#gp").value, mode = $("#gm").value, td = today();
   let ks = KARTEN.filter(k => (!w || k.kw === w) && (!t || k.thema === t) && (!p || String(k.teil) === p));
   if (mode === "fehler") ks = ks.filter(k => S.cards[k.id] && S.cards[k.id].lw);
-  const due = ks.filter(k => S.cards[k.id] && S.cards[k.id].d <= td), neu = ks.filter(k => !S.cards[k.id]);
-  let list = mode === "plan" ? due.concat(neu) : mode === "fehler" ? shuffle(ks) : due.concat(neu, shuffle(ks.filter(k => S.cards[k.id] && S.cards[k.id].d > td)));
+  const istF = new Set(ks.filter(k => faellig(k, td)).map(k => k.id));
+  const due = orderDue([...istF]).map(id => BYID[id]), neu = ks.filter(k => !S.cards[k.id]).sort(neuOrd);
+  let list = mode === "plan" ? due.concat(neu) : mode === "fehler" ? shuffle(ks) : due.concat(neu, shuffle(ks.filter(k => S.cards[k.id] && !istF.has(k.id))));
   const max = Math.round((GZ || minutes()) * 2);
-  return { all: list.length, list: list.slice(0, max).map(k => ({ id:k.id, ueben: !!(S.cards[k.id] && S.cards[k.id].d > td) || mode === "fehler", fehler: mode === "fehler" })) };
+  return { all: list.length, list: list.slice(0, max).map(k => ({ id:k.id, ueben: !!(S.cards[k.id] && !istF.has(k.id)) || mode === "fehler", fehler: mode === "fehler" })) };
 }
 function setupGezielt(){
   if (!$("#gezielt")) return;
@@ -389,7 +511,7 @@ function setupGezielt(){
   $("#gw").onchange = () => { fillThemen(); info(); };
   ["#gt","#gp","#gm"].forEach(id => $(id).onchange = info);
   document.querySelectorAll("#gz button").forEach(b => { b.setAttribute("aria-pressed", String(+b.dataset.z === GZ)); b.onclick = () => { GZ = +b.dataset.z; document.querySelectorAll("#gz button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); info(); }; });
-  $("#gstart").onclick = () => { const g = gezieltListe(); const parts = [$("#gw").value && ((WOCHEN[$("#gw").value]||{}).titel||$("#gw").value).split(":")[0], $("#gt").value, $("#gp").value && "Teil "+$("#gp").value].filter(Boolean); startSession(g.list, parts.length ? parts.join(" · ") : "Gezielt"); };
+  $("#gstart").onclick = () => { const g = gezieltListe(); const parts = [$("#gw").value && ((WOCHEN[$("#gw").value]||{}).titel||$("#gw").value).split(":")[0], $("#gt").value, $("#gp").value && "Teil "+$("#gp").value].filter(Boolean); startSession(g.list, parts.length ? parts.join(" · ") : "Gezielt", GZ); };
   info();
 }
 function fehlerIds(){ return KARTEN.filter(k => S.cards[k.id] && S.cards[k.id].lw).map(k => k.id); }
@@ -400,15 +522,15 @@ function daySecs(d){ const x = S.log[d]; if (!x) return 0; let s = 0; for (const
 function practiseFilter(fn, name){
   const ks = KARTEN.filter(fn);
   const t = today();
-  const items = shuffle(ks).map(k => ({ id:k.id, ueben: !!(S.cards[k.id] && S.cards[k.id].d > t) }));
+  const items = shuffle(ks).map(k => ({ id:k.id, ueben: !!S.cards[k.id] && !faellig(k, t) }));
   startSession(items, name);
 }
 
 /* ---------- Lernsitzung ---------- */
 let Q = [], pos = 0, sess = null, cur = null;
-function startSession(items, name){
+function startSession(items, name, min){
   if (!items.length) return;
-  Q = items; pos = 0; sess = { name, start: Date.now(), done: 0, budgetShown: false };
+  Q = items; pos = 0; sess = { name, start: Date.now(), tag: today(), done: 0, budgetShown: false, min: min || minutes(), first: {} };
   show("lernen"); nextCard();
 }
 function logTime(){
@@ -419,30 +541,39 @@ function endSession(silent){
   if (sess){ logTime(); markDirty(null); }
   sess = null; Q = []; cur = null; if (!silent) show("heute");
 }
+/* Rückblick am Ende: Was saß beim ersten Versuch, wo hakte es */
+function abschluss(){
+  const el = $("#v-lernen"), n = sess ? sess.done : 0, first = sess ? sess.first : {};
+  endSession(true); view = "lernen";
+  const ids = Object.keys(first), gut = ids.filter(id => first[id] > 0).length, th = {};
+  ids.filter(id => first[id] === 0).forEach(id => { const k = BYID[id]; if (k && k.thema) th[k.thema] = (th[k.thema]||0) + 1; });
+  const top = Object.keys(th).sort((a,b) => th[b] - th[a]).slice(0, 3);
+  el.innerHTML = `<div class="panel stack"><h2>Sitzung beendet</h2>
+    <p style="margin:0">${ids.length ? `<b>${gut} von ${ids.length}</b> Karten beim ersten Versuch gewusst. ` : ""}<span class="muted">${n} ${n===1?"Bewertung":"Bewertungen"}${lsVoll ? ". Der Browser hat den Stand nicht gespeichert. Sichere ihn unter Daten mit „Lernstand exportieren“." : ", der Stand ist gespeichert."}</span></p>
+    ${top.length ? `<p class="muted" style="margin:0">Nicht gewusst vor allem bei: ${top.map(x => esc(x)+" ("+th[x]+")").join(", ")}. Diese Karten kommen in den nächsten Tagen wieder.</p>` : ""}
+    <div class="row"><button class="btn primary" id="back">Zur Übersicht</button></div></div>`;
+  $("#back").onclick = () => show("heute");
+}
 function nextCard(){
   const el = $("#v-lernen");
-  if (pos >= Q.length){
-    const n = sess ? sess.done : 0; endSession(true); view = "lernen";
-    el.innerHTML = `<div class="panel stack"><h2>Sitzung beendet</h2><p class="muted" style="margin:0">${n} Karten bearbeitet. Der Stand ist gespeichert.</p><div class="row"><button class="btn primary" id="back">Zur Übersicht</button></div></div>`;
-    $("#back").onclick = () => show("heute"); return;
-  }
+  if (pos >= Q.length) return abschluss();
   const item = Q[pos], k = BYID[item.id];
   if (!k){ pos++; return nextCard(); }
-  cur = { item, k, checked:false, correct:null, gen:null, lesson:"" };
+  cur = { item, k, checked:false, correct:null, gen:null, lesson:"", t0: Date.now() };
   const elapsed = (Date.now() - sess.start)/60000;
-  const budget = elapsed >= minutes() && !sess.budgetShown;
+  const budget = elapsed >= sess.min && !sess.budgetShown;
   if (budget) sess.budgetShown = true;
   const w = WOCHEN[k.kw] || {}; const teil = TEILE[k.teil] || {};
   el.innerHTML = `
     <div class="row" style="justify-content:space-between"><span class="label">${esc(sess.name)} · Karte ${pos+1} von ${Q.length}${item.ueben?" · Übung":""}</span><button class="btn small" id="quit">Beenden</button></div>
     <div class="progress"><span style="width:${Math.round(pos/Q.length*100)}%"></span></div>
-    ${budget ? `<div class="notice">Deine geplanten ${minutes()} Minuten sind um. Du kannst aufhören oder weitermachen.</div>` : ""}
+    ${budget ? `<div class="notice">Deine geplanten ${sess.min} Minuten sind um. Du kannst aufhören oder weitermachen.</div>` : ""}
     <article class="panel" id="card">
       <div class="cardhead"><span class="chip">${esc(k.kw)}</span>${k.teil?`<span class="chip teil">Teil ${esc(k.teil)}${teil.name?" · "+esc(teil.name):""}</span>`:""}${k.thema?`<span class="chip">${esc(k.thema)}</span>`:""}</div>
       <div id="body"></div>
       <div id="after"></div>
     </article>`;
-  $("#quit").onclick = () => endSession(false);
+  $("#quit").onclick = () => sess && sess.done ? abschluss() : endSession(false);
   TYPES[k.typ] ? TYPES[k.typ](k, $("#body")) : TYPES.qa(k, $("#body"));
 }
 function revealArea(html){
@@ -450,44 +581,93 @@ function revealArea(html){
   const extra = (k.erklaerung ? `<div class="expl">${k.erklaerung}</div>` : "") + (k.quelle ? `<div class="src">Quelle: ${esc(k.quelle)}</div>` : "");
   const st = S.cards[k.id];
   const plain = cur.item.ueben && st;
-  const prev = [0,1,2].map(g => intervalText(schedule(st, g).i));
-  const res = cur.correct === null ? "" : `<div class="result ${cur.correct?"ok":"no"}">${cur.correct?"Richtig.":"Falsch. Lies die Erklärung, die Karte kommt in dieser Runde gleich noch einmal."}</div>`;
+  const prev = [0,1,2].map(g => { const x = schedule(st, g), w = wann(k, x, today()); return intervalText(daysBetween(today(), w)) + (w !== x.d ? " (vor der Prüfung)" : ""); });   // Vorschau mit Schlussrunde vor Prüfungen, vorgezogener Termin kenntlich
+  const res = cur.correct === null ? "" : `<div class="result ${cur.correct?"ok":"no"}">${cur.correct?"Richtig.":"Falsch. Lies die Erklärung, die Karte kommt in dieser Runde noch einmal."}</div>`;
   const lesson = cur.correct === false && cur.lesson ? `<div class="lesson">${cur.lesson}</div>` : "";
+  const oft = st && (st.n||0) >= 2 ? `<div class="notice" style="margin-top:10px">Diese Karte hast du schon ${st.n}-mal vergessen. Erkläre dir die Antwort in einem eigenen Satz oder bilde eine Eselsbrücke, bevor du weitergehst.</div>` : "";
   const hint = cur.correct === null ? -1 : cur.correct ? 1 : 0;
   const rateHtml = cur.correct === false
-    ? `<div class="rate"><button class="btn again hint" data-g="0">Verstanden, weiter<small>kommt gleich wieder, landet in der Fehlerkiste</small></button></div>
+    ? `<div class="rate"><button class="btn again hint" data-g="0">Verstanden, weiter<small>kommt in dieser Runde wieder, landet in der Fehlerkiste</small></button></div>
        <button class="linkbtn" id="selfok">Ich hatte es eigentlich richtig (Tippfehler)</button>`
     : `<div class="rate">
-      <button class="btn again ${hint===0?"hint":""}" data-g="0">Nochmal<small>${plain?"wieder in dieser Runde":"heute erneut"}</small></button>
+      <button class="btn again ${hint===0?"hint":""}" data-g="0">Nochmal<small>${plain?"wieder in dieser Runde, Abstand beginnt neu":"heute erneut"}</small></button>
       <button class="btn ${hint===1?"hint":""}" data-g="1">Gut<small>${plain?"Plan bleibt":prev[1]}</small></button>
       <button class="btn" data-g="2">Leicht<small>${plain?"Plan bleibt":prev[2]}</small></button>
     </div>`;
-  $("#after").innerHTML = `${res}${lesson}<div class="answer">${html||""}${extra}</div>${rateHtml}`;
+  $("#after").innerHTML = `${res}${lesson}${oft}<div class="answer">${html||""}${extra}</div>${rateHtml}`;
   document.querySelectorAll(".rate button").forEach(b => b.onclick = () => rate(+b.dataset.g));
   const so = $("#selfok"); if (so) so.onclick = () => { cur.correct = true; rate(1); };
   cur.checked = true;
-  const first = document.querySelector(".rate .hint") || document.querySelector(".rate button[data-g='1']"); if (first) first.focus({preventScroll:true});
+  const first = document.querySelector(".rate .hint"); if (first) first.focus({preventScroll:true});   // offene Fragen ohne Vorauswahl: erst vergleichen, dann bewerten
 }
 function rate(g){
-  const { item, k } = cur;
-  const plain = item.ueben && S.cards[k.id];
-  if (!plain) S.cards[k.id] = schedule(S.cards[k.id], g);
-  if (g === 0 && S.cards[k.id]){ S.cards[k.id].w = (S.cards[k.id].w||0) + 1; S.cards[k.id].lw = today(); S.cards[k.id].ok = 0; S.cards[k.id].l = Date.now(); }
-  if (g > 0 && item.fehler && S.cards[k.id]){ S.cards[k.id].ok = (S.cards[k.id].ok||0) + 1; if (S.cards[k.id].ok >= 2){ delete S.cards[k.id].lw; S.cards[k.id].ok = 0; } S.cards[k.id].l = Date.now(); }
-  if (g === 0) Q.splice(Math.min(pos+3, Q.length), 0, { id:k.id, ueben:item.ueben, fehler:item.fehler });
-  const t = today(); S.log[t] = S.log[t] || {}; const e = S.log[t][DEV] || {n:0,s:0}; e.n++; S.log[t][DEV] = e;
+  const { item, k } = cur, t = today(), st0 = S.cards[k.id];
+  const plain = item.ueben && st0;
+  const echt = !!st0 && !item.ueben && st0.r > 0 && wann(k, st0, t) <= t;   // erster Versuch an einer fälligen Karte: zählt für die Trefferquote
+  if (!plain || g === 0) S.cards[k.id] = schedule(st0, g);                  // ein Fehlversuch setzt den Abstand auch beim Üben zurück
+  const st = S.cards[k.id];
+  if (g === 0){ st.w = (st.w||0) + 1; st.lw = t; st.ok = 0; delete st.od; st.l = Date.now(); }
+  else {
+    // Fehlerkiste: Die Karte geht, wenn sie nach dem Fehler an zwei verschiedenen Tagen gewusst wurde
+    // (Fehler aus dem Tag, an dem diese Runde begann, zählen erst ab dem nächsten Tag; alte Stände ohne od beginnen bei null)
+    if (st.lw && st.lw < t && st.lw < (sess.tag || t) && st.od !== t){ st.ok = (st.od ? (st.ok||0) : 0) + 1; st.od = t; if (st.ok >= 2){ delete st.lw; delete st.od; st.ok = 0; } st.l = Date.now(); }
+    if (plain) st.u = Date.now();
+  }
+  if (g === 0) Q.splice(Math.min(pos+9, Q.length), 0, { id:k.id, ueben:false, fehler:item.fehler });   // Wiedervorlage mit Abstand in derselben Runde
+  S.log[t] = S.log[t] || {}; const e = S.log[t][DEV] || {n:0,s:0}; e.n++;
+  if (echt){ e.v = (e.v||0) + 1; if (g > 0) e.k = (e.k||0) + 1; }
+  S.log[t][DEV] = e;
+  if (!(k.id in sess.first)) sess.first[k.id] = g;
   logTime(); sess.done++; markDirty(k.id);
   pos++; nextCard();
 }
-document.addEventListener("click", e => { const f = e.target.closest && e.target.closest(".fig[data-zoom]"); if (f) f.classList.toggle("zoom"); });
+document.addEventListener("click", e => { const f = e.target.closest && e.target.closest(".fig"); if (f && !e.target.closest("a,button,input,label,select,textarea")) f.classList.toggle("zoom"); });
 document.addEventListener("keydown", e => {
   if (view !== "lernen" || !cur) return;
-  if (e.target && e.target.closest && e.target.closest(".np, .np-bank")) return;
-  if (e.target && e.target.tagName === "TEXTAREA" && !(e.key === "Enter" && (e.ctrlKey || e.metaKey))) return;
-  if (e.target && /INPUT|SELECT/.test(e.target.tagName) && e.key !== "Enter") return;
-  if (!cur.checked && (e.key === "Enter" || e.key === " ")){ const b = $("#check"); if (b){ e.preventDefault(); b.click(); } }
-  else if (cur.checked && ["1","2","3"].includes(e.key)){ e.preventDefault(); rate(+e.key - 1); }
+  const tg = e.target && e.target.closest ? e.target : document.body;
+  if (tg.closest(".np, .np-bank")) return;
+  if (tg.tagName === "TEXTAREA" && !(e.key === "Enter" && (e.ctrlKey || e.metaKey))) return;
+  if (/INPUT|SELECT/.test(tg.tagName) && tg.type !== "checkbox" && e.key !== "Enter") return;
+  if (e.repeat && e.key === "Enter"){ e.preventDefault(); return; }   // gehaltenes Enter löst nur eine Aktion aus
+  if (!cur.checked && (e.key === "Enter" || e.key === " ")){
+    if (tg.closest("#quit, .opt")) return;    // Beenden bleibt Beenden, Enter und Leertaste wählen eine Option
+    if (Date.now() - (cur.t0 || 0) < 400){ e.preventDefault(); return; }   // schneller Doppeldruck prüft nicht die nächste Karte
+    const b = $("#zeig") || $("#check"); if (b && b.offsetParent !== null){ e.preventDefault(); b.click(); }
+  }
+  else if (cur.checked && ["1","2","3"].includes(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey){
+    const b = document.querySelector('.rate button[data-g="' + (+e.key - 1) + '"]'); if (b){ e.preventDefault(); b.click(); }   // nur Knöpfe, die es gerade gibt
+  }
 });
+
+/* Offene Antwort an den Kernpunkten messen: abhaken, was man selbst hatte, daraus entsteht die Empfehlung */
+function kernpunkte(hatText){
+  const m = $("#muster"); if (!m) return;
+  // Beispiele zählen nur, wenn danach gefragt ist; verlangt die Frage eine Anzahl („Nenne drei Vorteile“), reicht diese Anzahl
+  const frage = String(cur.k.frage || "").replace(/<[^>]+>/g, " ");
+  const fragtBsp = /beispiel/i.test(frage);
+  const alleLi = [...m.querySelectorAll("ul.pkt > li")];
+  const lis = alleLi.filter(li => fragtBsp || !/^\s*(beispiele?\b|z\.\s?b\.)/i.test(li.textContent));
+  const zahl = { zwei:2, drei:3, vier:4, "fünf":5 };   // „zwei Vorteile und zwei Nachteile“ ergibt 4
+  const soll = [...frage.matchAll(/\b(zwei|drei|vier|fünf)\s+(?:\S+\s+){0,2}?(?:beispiel|vorteil|nachteil|gr(?:ü|ue)nd|merkmal|ma(?:ß|ss)nahm|punkt|aspekt|kriteri|bestandteil|arten\b|aufgaben\b|ziele\b|risiken\b)/gi)].reduce((s, x) => s + (zahl[x[1].toLowerCase()] || 0), 0);
+  const info = document.createElement("div"); info.className = "muted"; info.style.cssText = "font-size:.85rem;margin-top:8px";
+  if (lis.length < 2){ if (hatText){ info.textContent = "Vergleiche: Hast du Definition, Begründung und ein Beispiel? Fehlt ein Kernpunkt, ehrlich „Nochmal“ wählen."; m.after(info); } return; }
+  alleLi.forEach(li => {
+    if (!lis.includes(li)){ li.classList.add("ohne"); return; }
+    const lab = document.createElement("label"), box = document.createElement("input"), sp = document.createElement("span");
+    box.type = "checkbox"; while (li.firstChild) sp.appendChild(li.firstChild);
+    lab.append(box, sp); li.appendChild(lab); li.parentNode.classList.add("chk");
+  });
+  info.textContent = "Hake nur ab, was in deiner Antwort steht. Die Empfehlung ist ein Anhalt, entscheiden musst du selbst." + (hatText ? "" : " Ohne geschriebene Antwort hakt man leicht zu viel ab.");
+  m.after(info);
+  const upd = () => {
+    const n = lis.filter(li => li.querySelector("input").checked).length;
+    const g = soll ? (n >= Math.min(soll, lis.length) ? 1 : 0) : (lis.length - n <= (lis.length >= 4 ? 1 : 0) ? 1 : 0);
+    lis.forEach(li => li.classList.toggle("on", li.querySelector("input").checked));
+    info.textContent = `${n} von ${lis.length} Kernpunkten getroffen${soll && soll < lis.length ? `, gefragt waren ${soll}` : ""}. Empfehlung: ${g ? "Gut" : "Nochmal"}.`;
+    document.querySelectorAll(".rate button").forEach(b => b.classList.toggle("hint", +b.dataset.g === g));
+  };
+  lis.forEach(li => li.querySelector("input").onchange = upd);
+}
 
 /* ---------- Aufgabentypen ---------- */
 const TYPES = {
@@ -499,7 +679,8 @@ const TYPES = {
       const t = ($("#eigen").value || "").trim();
       $("#check").remove(); $("#eigen").remove();
       const mine = t ? `<div class="mine"><div class="label">Deine Antwort</div>${esc(t).replace(/\n/g,"<br>")}</div><div class="label" style="margin-top:10px">Musterlösung</div>` : "";
-      revealArea(mine + k.antwort + (t ? `<div class="muted" style="font-size:.85rem;margin-top:8px">Vergleiche: Hast du Definition, Begründung und ein Beispiel? Fehlt ein Kernpunkt, ehrlich „Nochmal“ wählen.</div>` : ""));
+      revealArea(mine + `<div id="muster">${k.antwort}</div>`);
+      kernpunkte(!!t);
     };
   },
   mc(k, el){
@@ -509,6 +690,14 @@ const TYPES = {
     el.innerHTML = `<div class="q">${k.frage}</div><div class="muted" style="font-size:.85rem;margin-top:4px">${multi?"Mehrere Antworten sind richtig. Alle richtigen anklicken, dann prüfen.":"Eine Antwort ist richtig. Antippen genügt."}</div>
       <div class="opts">${order.map((i,n) => `<button class="opt" data-i="${i}" aria-pressed="false"><span class="k">${"ABCDEFGH"[n]}</span><span>${k.optionen[i]}<span class="why" hidden></span></span></button>`).join("")}</div>
       ${multi?`<div class="row" style="margin-top:14px"><button class="btn primary" id="check">Prüfen</button></div>`:""}`;
+    // Ab der dritten Wiederholung erst abrufen, dann wiedererkennen: Die Optionen kommen auf Knopfdruck. Nicht bei Fragen, die ohne Optionen keinen Sinn ergeben
+    // (geprüft wird der letzte Satz der Frage, die Fallschilderung davor zählt nicht). Mit offen:false an der Karte lässt sich das Verbergen abschalten.
+    const stand = S.cards[k.id], fsatz = String(k.frage).replace(/<[^>]+>/g, " ").split(/[.:]\s/).pop();
+    if (stand && stand.r >= 2 && k.offen !== false && !/aussage|folgende|trifft|stimmt|\brichtig\b|\bfalsch\b|\bnicht\b|\bkein|\bdies(e|er|en|em|es)\b|\bantwort|formulierung|begründung|reihenfolge|kombination|am wenigsten/i.test(fsatz)){
+      const o = el.querySelector(".opts"), c0 = el.querySelector("#check"); o.hidden = true; if (c0) c0.hidden = true;
+      o.insertAdjacentHTML("beforebegin", `<div class="row" id="vorab" style="margin-top:12px"><button class="btn" id="zeig">Optionen zeigen</button><span class="muted" style="font-size:.85rem;flex:1 1 10rem">Erst die Antwort im Kopf formulieren.</span></div>`);
+      el.querySelector("#zeig").onclick = () => { el.querySelector("#vorab").remove(); o.hidden = false; if (c0) c0.hidden = false; };
+    }
     const check = () => {
       if (cur.checked) return;
       const sel = [...el.querySelectorAll('.opt[aria-pressed="true"]')].map(b => +b.dataset.i);
@@ -540,7 +729,21 @@ const TYPES = {
     el.innerHTML = `${k.frage?`<div class="q">${k.frage}</div>`:""}<div class="q" style="line-height:2.2;margin-top:6px">${html}</div><div class="row" style="margin-top:14px"><button class="btn primary" id="check">Prüfen</button></div>`;
     $("#check").onclick = () => {
       let all = true;
-      sols.forEach((alts, i) => { const inp = $("#gap"+i); const ok = alts.some(a => norm(a) === norm(inp.value)); inp.classList.add(ok?"right":"wrong"); inp.readOnly = true; if (!ok){ all = false; inp.value = inp.value ? inp.value+" → "+alts[0] : alts[0]; inp.style.width = Math.max(9, inp.value.length*0.62)+"em"; } });
+      const val = sols.map((x, i) => $("#gap"+i).value), passt = (i, v) => sols[i].some(a => norm(a) === norm(v));
+      const okv = sols.map((x, i) => passt(i, val[i])), zeig = sols.map(alts => alts[0]);
+      // Feld „frei“: Gruppen von Lücken, deren Reihenfolge beliebig ist (Aufzählungen)
+      (Array.isArray(k.frei) ? k.frei : []).forEach(gr => {
+        gr = (Array.isArray(gr) ? gr : []).filter(i => Number.isInteger(i) && i >= 0 && i < sols.length);
+        gr = [...new Set(gr)];
+        // Eingaben und Lücken der Gruppe paaren (Zuordnung mit Ausweichen, falls eine Alternative in mehreren Lücken vorkommt)
+        const zu = {};
+        const versuch = (i, gesehen) => { for (const x of gr){ if (gesehen.has(x) || !passt(x, val[i])) continue; gesehen.add(x); if (zu[x] === undefined || versuch(zu[x], gesehen)){ zu[x] = i; return true; } } return false; };
+        gr.forEach(i => versuch(i, new Set()));
+        const belegt = Object.values(zu), offen = gr.filter(x => zu[x] === undefined), falsch = gr.filter(i => !belegt.includes(i));
+        gr.forEach(i => { okv[i] = belegt.includes(i); });
+        falsch.forEach((i, n) => { zeig[i] = sols[offen[n]][0]; });
+      });
+      sols.forEach((alts, i) => { const inp = $("#gap"+i); const ok = okv[i]; inp.classList.add(ok?"right":"wrong"); inp.readOnly = true; if (!ok){ all = false; inp.value = inp.value ? inp.value+" → "+zeig[i] : zeig[i]; inp.style.width = Math.max(9, inp.value.length*0.62)+"em"; } });
       cur.correct = all; $("#check").remove(); revealArea(k.antwort || "");
     };
   },
@@ -717,11 +920,45 @@ const GEN = {
       loesung:`${formel} = ${fmtNum(nutz,0)} TB nutzbar. RAID ${lv} verkraftet sicher ${aus} ${aus>1?"Plattenausfälle":"Plattenausfall"}${lv==="10"?" (mehr nur, wenn sie in verschiedenen Spiegelpaaren liegen)":""}. RAID ersetzt kein Backup.`
     };
   },
+  sicherungssatz(){
+    const tage = ["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"];
+    const v = pick([4,5,6]), art = pick(["inkrementell","differenziell"]), n = rand(2,5);   // n weitere Sicherungen liefen bis zum Ausfall
+    const voll = tage[v], letzte = tage[(v+n)%7], aus = tage[(v+n+1)%7];
+    const ink = n + 1, zahl = art === "inkrementell" ? ink : 2;
+    const weg = art === "inkrementell"
+      ? `Zuerst die Vollsicherung vom ${voll}, danach der Reihe nach jede inkrementelle Sicherung bis ${letzte}: 1 + ${n} = <b>${ink} Sätze</b>. Fehlt ein Satz der Kette, sind alle späteren unbrauchbar. Zum Vergleich: Differenziell wären es nur 2 Sätze.`
+      : `Die Vollsicherung vom ${voll} und nur die letzte differenzielle Sicherung vom ${letzte}: <b>2 Sätze</b>. Jede differenzielle Sicherung enthält alle Änderungen seit der Vollsicherung. Zum Vergleich: Inkrementell wären es ${ink} Sätze.`;
+    return {
+      frage:`Jeden ${voll} läuft abends eine Vollsicherung, an allen anderen Tagen abends eine <b>${art}e</b> Sicherung. Am ${aus} fällt der Server morgens aus, bevor gesichert wurde.`,
+      felder:[
+        {label:"Sicherungssätze, die zurückgespielt werden",art:"zahl",wert:zahl,tol:0},
+        {label:"Stand der Daten danach",einheit:"Wochentag der letzten Sicherung",anzeige:letzte,pruef:x => {
+          // genau ein Wochentag: ganzer Name auch im Wort („Dienstagabend“), Kürzel („Di“, „Di.“) nur als eigenes Wort; Sonnabend ist Samstag
+          const s = norm(x).replace(/sonnabend/g, "samstag");
+          const gef = tage.map(w => w.toLowerCase()).filter(w => s.includes(w) || new RegExp("(^|[^a-zäöüß])" + w.slice(0,2) + "\\.?($|[^a-zäöüß])").test(s));
+          return gef.length === 1 && gef[0] === norm(letzte);
+        }}
+      ],
+      loesung:`${weg} Der Datenstand ist der vom ${letzte}abend. Was am ${aus} bis zum Ausfall geändert wurde, ist verloren.`
+    };
+  },
+  sicherungsmenge(){
+    const voll = pick([200,400,500,800,1000,2000]), aend = pick([10,20,25,40,50].filter(x => x*10 <= voll));
+    const ink = voll + 6*aend, diff = voll + 21*aend;
+    return {
+      frage:`Die Vollsicherung am Sonntag belegt ${fmtNum(voll,0)} GB. An jedem der sechs folgenden Tage ändern sich ${aend} GB, jeden Tag andere Daten. Wie viel Speicher belegen die Sicherungen einer Woche (eine Vollsicherung und sechs weitere), ohne Kompression?`,
+      felder:[{label:"bei inkrementeller Sicherung",einheit:"GB",art:"zahl",wert:ink,tol:0},{label:"bei differenzieller Sicherung",einheit:"GB",art:"zahl",wert:diff,tol:0}],
+      loesung:`Inkrementell: Jede Sicherung enthält nur die Änderungen seit der letzten Sicherung, also ${fmtNum(voll,0)} + 6 × ${aend} = <b>${fmtNum(ink,0)} GB</b>. Differenziell: Jede Sicherung enthält alle Änderungen seit der Vollsicherung und wächst von Tag zu Tag, also ${fmtNum(voll,0)} + (1 + 2 + 3 + 4 + 5 + 6) × ${aend} = ${fmtNum(voll,0)} + 21 × ${aend} = <b>${fmtNum(diff,0)} GB</b>. Zum Vergleich: Sieben Vollsicherungen wären ${fmtNum(7*voll,0)} GB.`
+    };
+  },
   backupdauer(){
-    const gb = pick([200,500,800,1000,2000,5000,10000]);
-    const r = pick([[100,"Mbit/s"],[250,"Mbit/s"],[500,"Mbit/s"],[1,"Gbit/s"],[10,"Gbit/s"]]);
-    const mbit = r[1]==="Gbit/s" ? r[0]*1000 : r[0];
-    const h = gb*8000/mbit/3600;
+    let gb, r, mbit, h;
+    do {
+      gb = pick([200,500,800,1000,2000,5000,10000]);
+      r = pick([[100,"Mbit/s"],[250,"Mbit/s"],[500,"Mbit/s"],[1,"Gbit/s"],[10,"Gbit/s"]]);
+      mbit = r[1]==="Gbit/s" ? r[0]*1000 : r[0];
+      h = gb*8000/mbit/3600;
+    } while (h < 0.2);                       // sonst wäre die gerundete Lösung 0 Stunden
     const menge = gb>=1000 ? fmtNum(gb/1000)+" TB" : gb+" GB";
     return {
       frage:`Es sollen ${menge} über eine Verbindung mit ${r[0]} ${r[1]} gesichert werden. Rechne dezimal (1 TB = 1.000 GB, 1 GB = 8.000 Mbit), ohne Overhead und Kompression.`,
@@ -749,6 +986,22 @@ function stats(list){
   const n = list.length; const sicher = n ? (fest + 0.5*aufbau*(1))/n : 0;
   return { n, neu, aufbau, fest, schwach, gesehen:n-neu, sicher };
 }
+/* Rahmenplan der IHK: je Punkt die zugehörigen Karten (Feld lp) und der eigene Stand */
+const LP = D.lehrplan && Array.isArray(D.lehrplan.punkte) ? D.lehrplan : null;
+function lpKarten(nr){ return KARTEN.filter(k => Array.isArray(k.lp) && k.lp.includes(nr)); }
+function lehrplanPanel(){
+  if (!LP) return "";
+  const qs = [...new Set(LP.punkte.map(p => String(p.qsp)))];
+  const balken = s => `<div class="bar"><span style="width:${s.n?Math.round(s.gesehen/s.n*100):0}%"></span></div>`;
+  return `<div class="panel"><h2>Nach Rahmenplan</h2><p class="muted" style="margin:4px 0 6px;font-size:.9rem">Der Rahmenplan legt fest, was in der IHK-Prüfung Fachliche Spezialisierung drankommen kann. Hier siehst du je Punkt, wie weit du bist. Karten zu den noch leeren Punkten kommen mit den nächsten Lehrgangswochen.</p>
+    ${qs.map(q => { const pk = LP.punkte.filter(p => String(p.qsp) === q), mit = pk.filter(p => lpKarten(p.nr).length);
+      const s = stats(KARTEN.filter(k => Array.isArray(k.lp) && k.lp.some(n => pk.some(p => p.nr === n))));
+      return `<details class="lp"><summary><b>${esc((LP.qsp||{})[q] || "Qualifikationsschwerpunkt "+q)}</b><div class="muted" style="font-size:.8rem">${mit.length} von ${pk.length} Punkten mit Karten · ${s.gesehen} von ${s.n} Karten gesehen</div>${balken(s)}</summary>
+      ${pk.map(p => { const x = stats(lpKarten(p.nr)); return `<div class="item"><div style="min-width:0"><b class="mono" style="font-size:.85rem">${esc(p.nr)}</b> ${esc(p.titel)}
+        <div class="muted" style="font-size:.8rem;margin-top:2px">${x.n ? `${x.gesehen} von ${x.n} gesehen, ${x.fest} gefestigt` : "noch keine Karten"}</div>${x.n ? balken(x) : ""}</div>
+        ${x.n ? `<button class="btn small" data-lp="${esc(p.nr)}">Üben</button>` : "<span></span>"}</div>`; }).join("")}</details>`; }).join("")}
+  </div>`;
+}
 function renderStoff(){
   const el = $("#v-stoff");
   const wk = WOCHEN_SORT.filter(w => KARTEN.some(k => k.kw === w));
@@ -762,11 +1015,14 @@ function renderStoff(){
       ${wk.length ? wk.map(w => { const W = WOCHEN[w]||{}; const s = stats(KARTEN.filter(k => k.kw === w)); return `
         <div class="item"><div style="min-width:0"><b>${esc(W.titel||w)}</b><div class="muted mono" style="font-size:.8rem">${esc(w)}${W.von?` · ${fmtDate(W.von)} bis ${fmtDate(W.bis)}`:""}</div>
         <div class="bar" style="margin-top:6px"><span style="width:${s.n?Math.round(s.gesehen/s.n*100):0}%"></span></div>
-        <div class="muted" style="font-size:.8rem;margin-top:2px">${s.gesehen} von ${s.n} gesehen${s.schwach?`, ${s.schwach} oft vergessen`:""}${W.lernzettel?` · Lernzettel: ${esc(W.lernzettel)}`:""}</div></div>
+        <div class="muted" style="font-size:.8rem;margin-top:2px">${s.gesehen} von ${s.n} gesehen${W.lernzettel?` · Lernzettel: ${esc(W.lernzettel)}`:""}${s.schwach?` · <button class="linkbtn" style="padding:0;font-size:inherit" data-oft="${esc(w)}">${s.schwach} oft vergessen, gezielt üben</button>`:""}</div></div>
         <div class="row" style="gap:6px;justify-content:flex-end">${W.kompakt?`<button class="btn small" data-kompakt="${esc(w)}">Kompakt</button>`:""}<button class="btn small" data-kw="${esc(w)}">Üben</button></div></div>`; }).join("") : '<p class="muted">Noch keine Wochen.</p>'}
-    </div></div>`;
+    </div></div>
+    ${lehrplanPanel()}`;
   el.querySelectorAll("[data-teil]").forEach(b => b.onclick = () => practiseFilter(k => String(k.teil) === b.dataset.teil, "Teil "+b.dataset.teil));
   el.querySelectorAll("[data-kw]").forEach(b => b.onclick = () => practiseFilter(k => k.kw === b.dataset.kw, b.dataset.kw));
+  el.querySelectorAll("[data-oft]").forEach(b => b.onclick = () => practiseFilter(k => k.kw === b.dataset.oft && S.cards[k.id] && (S.cards[k.id].n||0) >= 2, "Oft vergessen"));
+  el.querySelectorAll("[data-lp]").forEach(b => b.onclick = () => practiseFilter(k => Array.isArray(k.lp) && k.lp.includes(b.dataset.lp), "Rahmenplan "+b.dataset.lp));
   bindKompakt(el);
 }
 /* ---------- Kompakt-Seite einer Woche ---------- */
@@ -785,8 +1041,30 @@ function showKompakt(w){
   show("stoff");
   const el = $("#v-stoff");
   el.innerHTML = `<div class="panel stack"><div class="row" style="justify-content:space-between"><h2 style="min-width:0">${esc((W.titel||w).split(":")[0])} kompakt</h2><button class="btn small" id="kp-back">Zurück</button></div>
+    <div class="row" id="kp-modus" style="justify-content:space-between" hidden><span class="muted" style="font-size:.85rem;flex:1 1 14rem">Erst erinnern, dann lesen: Überlege bei jedem Abschnitt, was du noch weißt. Klappe ihn dann auf und vergleiche.</span><button class="btn small" id="kp-alle"></button></div>
     <div>${W.kompakt}</div><div class="row"><button class="btn primary" id="kp-ueben">Karten der Woche üben</button><button class="btn" id="kp-back2">Zurück zur Übersicht</button></div></div>`;
-  el.querySelectorAll("[data-kp]").forEach(b => b.onclick = () => { const t = document.getElementById(b.dataset.kp); if (t) t.scrollIntoView({ behavior:"smooth", block:"start" }); });
+  // Abschnitte zugeklappt zeigen (Abruf vor dem Lesen), mit Knopf für die Karten des Abschnitts (Attribut data-thema)
+  const secs = [...el.querySelectorAll(".kp-sec")].filter(sec => sec.querySelector(".kp-h"));
+  const setz = (sec, auf) => { sec._box.hidden = !auf; sec._bar.hidden = auf; };
+  secs.forEach(sec => {
+    const h = sec.querySelector(".kp-h"), box = document.createElement("div"), bar = document.createElement("div");
+    [...sec.childNodes].filter(c => c !== h).forEach(c => box.appendChild(c));
+    bar.className = "row"; bar.innerHTML = `<span class="muted" style="font-size:.9rem;flex:1 1 12rem">Was weißt du noch dazu? Nenne die wichtigsten Punkte.</span><button class="btn small">Aufklappen</button>`;
+    bar.querySelector("button").onclick = () => setz(sec, true);
+    sec.append(bar, box); sec._box = box; sec._bar = bar;
+    const th = (sec.dataset.thema || "").split("|").map(x => x.trim()).filter(Boolean);
+    const n = th.length ? KARTEN.filter(x => x.kw === w && th.includes(x.thema)).length : 0;
+    if (n){ const r = document.createElement("div"); r.className = "row"; r.style.marginTop = "10px"; r.innerHTML = `<button class="btn small">Karten zu diesem Abschnitt üben (${n})</button>`; r.firstChild.onclick = () => practiseFilter(x => x.kw === w && th.includes(x.thema), th[0]); box.appendChild(r); }
+  });
+  if (secs.length){
+    let offen = S.settings.kp === "auf";
+    const alle = $("#kp-alle"), zeig = () => { secs.forEach(sec => setz(sec, offen)); alle.textContent = offen ? "Alles zuklappen" : "Alles aufklappen"; };
+    alle.onclick = () => { offen = !offen; S.settings = Object.assign({}, S.settings, { kp: offen ? "auf" : "zu", t: Date.now() }); markDirty(null); zeig(); };
+    $("#kp-modus").hidden = false; zeig();
+    const ein = el.querySelector(".kp > p.muted"); if (ein && /Zum Lernen:/.test(ein.textContent)) ein.hidden = true;   // alte Einleitung „erst lesen“ widerspricht dem Erinnern
+  }
+  // Sprungleiste: Ziel aufklappen, dann hinscrollen
+  el.querySelectorAll("[data-kp]").forEach(b => b.onclick = () => { const t = document.getElementById(b.dataset.kp); if (t){ if (t._box) setz(t, true); t.scrollIntoView({ behavior:"smooth", block:"start" }); } });
   $("#kp-back").onclick = () => renderStoff(); $("#kp-back2").onclick = () => renderStoff();
   $("#kp-ueben").onclick = () => practiseFilter(k => k.kw === w, w);
   window.scrollTo(0, 0);
@@ -800,18 +1078,26 @@ function renderStat(){
   const gsum = withCards.reduce((a,r) => a + r.g, 0);
   const gw = gsum ? withCards.reduce((a,r) => a + r.g*r.s.sicher, 0)/gsum : 0;
   const t = today();
-  const fc = []; for (let i=0;i<7;i++){ const d = addDays(t,i); fc.push({ d, n: KARTEN.filter(k => S.cards[k.id] && (i===0 ? S.cards[k.id].d <= d : S.cards[k.id].d === d)).length }); }
+  const termin = KARTEN.filter(k => S.cards[k.id]).map(k => wann(k, S.cards[k.id], t));
+  const fc = []; for (let i=0;i<7;i++){ const d = addDays(t,i); fc.push({ d, n: termin.filter(x => i===0 ? x <= d : x === d).length }); }
   const mx = Math.max(1, ...fc.map(x => x.n));
   const tm = []; for (let i=13;i>=0;i--){ const d = addDays(t,-i); tm.push({ d, m: Math.round(daySecs(d)/60) }); }
   const mm = Math.max(1, ...tm.map(x => x.m));
   const wd = ["So","Mo","Di","Mi","Do","Fr","Sa"];
+  // Trefferquote: fällige Karten, die beim ersten Versuch gewusst wurden (bei offenen Fragen nach eigener Bewertung)
+  let tv = 0, tk = 0; for (let i=0;i<14;i++){ const x = S.log[addDays(t,-i)]; if (x) for (const dev in x){ tv += x[dev].v||0; tk += x[dev].k||0; } }
+  const ex = kommende().find(p => p.teil != null), xs = ex ? tempo(ex) : null;
   el.innerHTML = `
     <div class="panel stack">
-      <div><span class="label">Gewichtete Sicherheit</span><div class="big">${Math.round(gw*100)} %</div>
-      <p class="muted" style="margin:4px 0 0">Gefestigte Karten (Abstand ab 21 Tagen) zählen voll, Karten im Aufbau halb. Gewichtet nach den Prüfungsteilen${withCards.length<rows.length?", bisher nur Teile mit Karten":""}.</p></div>
+      <div><span class="label">Trefferquote, letzte 14 Tage</span><div class="big">${tv >= 10 ? Math.round(tk/tv*100)+" %" : "–"}</div>
+      <p class="muted" style="margin:4px 0 0">${tv >= 10 ? `${tk} von ${tv} fälligen Karten beim ersten Versuch gewusst.` : "Erscheint, sobald du zehn fällige Karten wiederholt hast."} Gezählt wird nur der erste Versuch an fälligen Karten, neue Karten und Übungsrunden zählen nicht mit. Bei offenen Fragen beruht die Zahl auf deiner eigenen Bewertung, sie ist also nur so genau wie dein Vergleich mit der Musterlösung. Um 85 bis 90 % ist ein guter Bereich. Liegst du deutlich darunter, nimm weniger neue Karten, erkläre dir vergessene Antworten in eigenen Worten und geh die Kompakt-Seite im Modus „Erst erinnern, dann lesen“ durch. Liegst du dauerhaft über 95 %, prüfe, ob du offene Fragen zu großzügig bewertest.</p></div>
+      ${xs && xs.n ? `<div><span class="label">Stand für ${esc(ex.titel)} am ${fmtDate(ex.datum)}</span>
+        <div class="bar" style="margin-top:6px"><span style="width:${Math.round(xs.s.gesehen/xs.n*100)}%"></span></div>
+        <p class="muted" style="margin:4px 0 0">${xs.s.gesehen} von ${xs.n} Karten gesehen, davon ${xs.s.fest} gefestigt (Abstand ab 21 Tagen) und ${xs.s.aufbau} im Aufbau. ${xs.offen} noch ungesehen.</p></div>` : ""}
       <div class="tbl-wrap"><table><thead><tr><th>Teil</th><th>Gewicht</th><th>Karten</th><th>Neu</th><th>Aufbau</th><th>Gefestigt</th><th>Sicherheit</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td>${r.t} ${esc(TEILE[r.t].name)}</td><td class="n">${r.g ? r.g+" %" : "–"}</td><td class="n">${r.s.n}</td><td class="n">${r.s.neu}</td><td class="n">${r.s.aufbau}</td><td class="n">${r.s.fest}</td><td class="n">${r.s.n?Math.round(r.s.sicher*100)+" %":"–"}</td></tr>`).join("")}
       </tbody></table></div>
+      <p class="muted" style="margin:0;font-size:.85rem">Gewichtete Sicherheit über alle Prüfungsteile: <b>${Math.round(gw*100)} %</b>. Gefestigte Karten zählen voll, Karten im Aufbau halb, gewichtet nach den Prüfungsteilen${withCards.length<rows.length?", bisher nur Teile mit Karten":""}.</p>
     </div>
     <div class="panel"><h3>Fällige Karten, nächste 7 Tage</h3>
       <div class="chart" style="--cols:7">${fc.map(x => `<div class="${x.n?"":"zero"}" style="height:${Math.round(x.n/mx*100)}%" title="${x.n} Karten"></div>`).join("")}</div>
@@ -884,7 +1170,7 @@ function klSpeichern(sofort){
   if (!KL || KL.nurLesen || !S.klausuren[KL.k.id]) return;
   document.querySelectorAll("#v-klausur textarea").forEach(t => { S.klausuren[KL.k.id].antworten[t.dataset.nr] = t.value; });
   S.klausuren[KL.k.id].t = Date.now(); dirty.add("kl_"+KL.k.id); persist();
-  const s = $("#klsaved"); if (s) s.textContent = "Gespeichert " + new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+  const s = $("#klsaved"); if (s) s.textContent = lsVoll ? "Nicht gespeichert: Der Browser-Speicher ist voll oder gesperrt. Antworten vor dem Schließen abgeben oder kopieren." : "Gespeichert " + new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
 }
 async function klExport(id){
   const k = KLAUSUREN.find(x => x.id === id), z = S.klausuren[id]; if (!k || !z) return;
@@ -924,12 +1210,12 @@ function renderDaten(){
     <div class="panel"><span class="label">Kartenstand</span><p style="margin:4px 0 0">${KARTEN.length} Karten in ${(n => n+(n===1?" Woche":" Wochen"))(new Set(KARTEN.map(k => k.kw)).size)}. Datenstand <span class="mono">${esc(D.stand||"?")}</span>. Gerät <span class="mono">${esc(DEV)}</span>.</p></div>`;
   const r = $("#min");
   r.oninput = () => { $("#minv").textContent = r.value+" min"; $("#minh").textContent = `Bis zu ${Math.round(r.value*0.5)} neue Karten am Tag. Gibt es viele fällige Wiederholungen, kommen weniger neue dazu.`; };
-  r.onchange = () => { S.settings = { min:+r.value, t:Date.now() }; markDirty(null); };
+  r.onchange = () => { S.settings = Object.assign({}, S.settings, { min:+r.value, t:Date.now() }); markDirty(null); };
   $("#exp").onclick = exportState;
   $("#imp").onchange = e => { const f = e.target.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => { try { const j = JSON.parse(fr.result); if (j.app !== "bpit-lernapp") throw 0; const before = Object.keys(S.cards).length; mergeInto(S, j); for (const id in S.cards) dirty.add(docName(kwOf(id))); markDirty(null); $("#dmsg").textContent = `Importiert. ${Object.keys(S.cards).length - before} neue Karteneinträge, neuere Stände übernommen.`; } catch(x){ $("#dmsg").textContent = "Die Datei ist kein Lernstand dieser App."; } }; fr.readAsText(f); e.target.value = ""; };
 }
 async function exportState(){
-  const data = JSON.stringify({ app:"bpit-lernapp", v:1, exportiert:new Date().toISOString(), geraet:DEV, cards:S.cards, log:S.log, settings:S.settings });
+  const data = JSON.stringify({ app:"bpit-lernapp", v:1, exportiert:new Date().toISOString(), geraet:DEV, cards:S.cards, log:S.log, settings:S.settings, klausuren:S.klausuren });
   const name = "lernstand_"+today()+".json"; const msg = $("#dmsg");
   try {
     const dl = null;
@@ -955,32 +1241,44 @@ show("heute");
   const b64 = (s) => { s = s.replace(/-/g,"+").replace(/_/g,"/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 
   const m = /[#&]k=([A-Za-z0-9_-]{40,})/.exec(location.hash);
-  let key = m ? m[1] : get(K_LS);
-  if (m) set(K_LS, m[1]);
+  const gespeichert = get(K_LS);
+  let key = m ? m[1] : gespeichert;   // gespeichert wird ein Schlüssel erst, wenn er die Daten öffnet
   if (!key){
     say("<h2>Kein Zugang</h2><p>Bitte die App über den Link aus der Gruppe öffnen.</p>");
     return;
   }
 
   let daten = null;
+  const C_NAME = "bpit-daten";   // eigener Zwischenspeicher für die verschlüsselte Kartendatei (der Service Worker lässt ihn stehen)
+  const klartext = async (buf, k = key) => {
+    const ck = await crypto.subtle.importKey("raw", b64(k), "AES-GCM", false, ["decrypt"]);
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, ck, buf.slice(12)));
+  };
   try {
     if (!crypto || !crypto.subtle) throw new Error("kein crypto");
     const r = await fetch("daten.bin?t=" + Date.now(), { cache: "no-store" });
     if (!r.ok) throw new Error("http " + r.status);
     const buf = new Uint8Array(await r.arrayBuffer());
-    const ck = await crypto.subtle.importKey("raw", b64(key), "AES-GCM", false, ["decrypt"]);
-    let klar;
-    try { klar = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, ck, buf.slice(12)); }
+    let txt;
+    try { txt = await klartext(buf); }
     catch(e){
-      if (m){ say("<h2>Link ungültig</h2><p>Der Link ist veraltet oder unvollständig. Bitte den aktuellen Link aus der Gruppe nehmen.</p>"); return; }
-      throw e;
+      // veralteter Link, aber ein gültiger Schlüssel ist schon gespeichert: den nehmen
+      if (gespeichert && gespeichert !== key){ try { txt = await klartext(buf, gespeichert); key = gespeichert; } catch(x){} }
+      if (!txt){
+        if (m){ say("<h2>Link ungültig</h2><p>Der Link ist veraltet oder unvollständig. Bitte den aktuellen Link aus der Gruppe nehmen.</p>"); return; }
+        throw e;
+      }
     }
-    const txt = new TextDecoder().decode(klar);
     daten = JSON.parse(txt);
-    set(D_LS, txt);
+    set(K_LS, key);   // erst jetzt ist der Schlüssel bestätigt
+    // Kopie für den Start ohne Netz: verschlüsselt im Zwischenspeicher des Browsers. Das hält den lokalen Speicher für den Lernstand frei.
+    let kopiert = false;
+    try { if (window.caches){ const c = await caches.open(C_NAME); await c.put("daten.bin", new Response(buf, { headers: { "Content-Type": "application/octet-stream" } })); kopiert = true; } } catch(e){}
+    if (kopiert){ try { localStorage.removeItem(D_LS); } catch(e){} } else set(D_LS, txt);
   } catch(e){
-    const alt = get(D_LS);
-    if (alt){ try { daten = JSON.parse(alt); } catch(x){} }
+    // ohne Netz: die verschlüsselte Kopie mit dem Schlüssel aus dem Link oder dem gespeicherten öffnen
+    try { if (window.caches && crypto && crypto.subtle){ const c = await caches.open(C_NAME), r = await c.match("daten.bin"); if (r){ const puf = new Uint8Array(await r.arrayBuffer()); for (const k of new Set([key, gespeichert])){ if (!k) continue; try { daten = JSON.parse(await klartext(puf, k)); break; } catch(x){} } } } } catch(x){}
+    if (!daten){ const alt = get(D_LS); if (alt){ try { daten = JSON.parse(alt); } catch(x){} } }
   }
   if (!daten){
     say("<h2>Keine Verbindung</h2><p>Beim allerersten Start braucht die App einmal Internet. Danach geht sie auch offline.</p>");
