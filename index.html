@@ -1256,7 +1256,7 @@ show("heute");
   };
   try {
     if (!crypto || !crypto.subtle) throw new Error("kein crypto");
-    const r = await fetch("daten.bin?t=" + Date.now(), { cache: "no-store" });
+    const r = await fetch("daten.bin", { cache: "no-cache" });   // fragt beim Server nach, lädt die Datei aber nur neu, wenn sie sich geändert hat (spart mobiles Datenvolumen)
     if (!r.ok) throw new Error("http " + r.status);
     const buf = new Uint8Array(await r.arrayBuffer());
     let txt;

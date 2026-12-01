@@ -1,5 +1,5 @@
 /* Offline-Hülle: Seite und Schriften aus dem Zwischenspeicher, wenn kein Netz */
-const CACHE = "bpit-65470eb049";
+const CACHE = "bpit-0c5ac9675b";
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "./index.html", "./icon.png"]).catch(() => {})).then(() => self.skipWaiting()));
 });
